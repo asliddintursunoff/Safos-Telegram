@@ -1,23 +1,33 @@
 # inline.py (replace get_order_buttons)
+import logging
+
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+from config import API_URL
 from formatter.printer_check import get_order_print_url
 
-# The receipt is put inside the url. Every item adds ~500 characters (the "█" separator
-# lines are 9 bytes each when url-encoded), so big orders become longer than Telegram
-# accepts ("Reply markup is too long"). Above this size we use the short link from the
-# backend, which redirects to exactly the same print page with the same data.
-MAX_DIRECT_PRINT_URL = 2000
+logger = logging.getLogger(__name__)
+
 PRINT_TEXT = "🖨 Print"
 
 
 def get_print_url(order):
+    """
+    Short print link from the backend, which works for any order size.
+
+    The old link with the whole receipt inside the url is only a fallback: it is too long
+    for Telegram and for the print page when the order has many products.
+    """
+    link = order.get("print_url")
+    if link and link.startswith("/"):
+        # the backend does not know its public address, so use the one we call it on
+        link = f"{API_URL}{link}" if API_URL.startswith("https://") else None
+    if link:
+        return link
     try:
-        direct = get_order_print_url(order)
+        return get_order_print_url(order)
     except Exception:
-        direct = None
-    if direct and len(direct) <= MAX_DIRECT_PRINT_URL:
-        return direct
-    return order.get("print_url") or direct
+        logger.exception("Print link could not be built for order %s", order.get("id"))
+        return None
 
 
 def without_print(markup):

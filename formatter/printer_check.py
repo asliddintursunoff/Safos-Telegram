@@ -101,6 +101,7 @@ def get_order_print_url(order):
     lines.append(center + "\n\n\n")
 
     receipt_text = "".join(lines)
-    encoded = urllib.parse.quote(receipt_text)
+    # print.html decodes the data twice, so a plain "%" (e.g. "Sut 3.2%") breaks it
+    encoded = urllib.parse.quote(receipt_text.replace("%", "%25"))
 
     return f"https://asliddintursunoff.github.io/url-redirect/print.html?data={encoded}"
